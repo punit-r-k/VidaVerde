@@ -1959,8 +1959,15 @@ img {
 
 .cart__summary div {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
+  gap: 16px;
+}
+
+.cart__summary strong {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .cart__summary-total {

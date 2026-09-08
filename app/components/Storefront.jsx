@@ -1466,12 +1466,12 @@ export default function Storefront({ products, inventory = null, pickupDetails =
       : displayedShipping
         ? formatCurrency(shippingCents)
         : !shippingPreviewReady
-          ? "Enter shipping details on the left"
+          ? "Enter shipping details"
           : shippingPreviewStatus === "loading"
             ? "Updating..."
             : selectedShippingPreviewResult?.error || shippingPreviewError
               ? "Unavailable"
-              : 'Press "Calculate Shipping" on the left';
+              : 'Select "Calculate Shipping"';
   const preorderUnitsInCart = cartItems.reduce((sum, item) => sum + item.preorderUnits, 0);
   const hasPreorderItems = preorderUnitsInCart > 0;
   const estimatedShipDate = getEstimatedShipDate({
