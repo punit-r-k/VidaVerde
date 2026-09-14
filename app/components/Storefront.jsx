@@ -1372,11 +1372,13 @@ export default function Storefront({ products, inventory = null, pickupDetails =
     cartHydrated &&
     fulfillment === "ship" &&
     cartItems.length > 0 &&
+    !shippingAddressErrors.name &&
     SHIPPING_FIELDS.every((fieldName) => !shippingAddressErrors[fieldName]);
   const shippingQuoteRequestPayload = useMemo(
     () => ({
       checkoutSessionToken: shippingQuoteSessionTokenRef.current,
       customer: {
+        name: String(formValues.name || "").trim(),
         address1: String(formValues.address1 || "").trim(),
         address2: String(formValues.address2 || "").trim(),
         city: String(formValues.city || "").trim(),
@@ -1391,6 +1393,7 @@ export default function Storefront({ products, inventory = null, pickupDetails =
     }),
     [
       cartItems,
+      formValues.name,
       formValues.address1,
       formValues.address2,
       formValues.city,

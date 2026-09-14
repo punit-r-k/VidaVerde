@@ -11,6 +11,7 @@ This document is the operating guide for every EasyPost-related process in VidaV
 - Cache an equivalent quote for 45 minutes and reuse it across checkout.
 - A cache hit and order creation make zero EasyPost requests.
 - Buying a label reuses the stored EasyPost Shipment and Rate IDs whenever the quote is still valid.
+- Every label purchase requires explicit operator approval of the displayed quote, including retries and replacement postage.
 - A paid order may receive a replacement quote only through an authenticated administrator workflow.
 - Never buy postage that exceeds the shipping revenue collected from the customer.
 - Never create a standalone EasyPost Tracker. Tracking comes from the purchased label.
@@ -55,7 +56,7 @@ The main database objects are:
 2. The browser sends the normalized cart, destination, and opaque browser quote-session ID to `POST /api/shipping/quote`.
 3. The server rejects incomplete or invalid data before any provider request.
 4. The server creates one deterministic parcel plan locally.
-5. The server creates an HMAC-SHA-256 fingerprint from normalized destination, cart, parcel plan, ship date, the combined service-tier operation, carrier configuration, and origin configuration. Raw addresses are not used as cache keys.
+5. The server creates an HMAC-SHA-256 fingerprint from normalized customer name, destination, cart, parcel plan, ship date, the combined service-tier operation, carrier configuration, and origin configuration. Raw names and addresses are not used as cache keys.
 6. `reserve_easypost_quote(...)` serializes equivalent requests and checks for an unexpired cached quote.
 7. On a cache hit, the route returns the existing opaque quote token and makes no EasyPost request.
 8. On a miss, the database atomically checks the per-session, per-fingerprint, daily, and monthly limits. If a limit is exceeded, it records a blocked event and the server does not contact EasyPost.
@@ -66,6 +67,7 @@ The main database objects are:
 
 Important behavior:
 
+- The quote request requires the customer's name and supplies it to the verified EasyPost destination address. Every parcel retains that recipient name through label purchase. Changing the name invalidates the storefront preview and server quote fingerprint.
 - One parcel means one strict Address request plus at most one Shipment-rating request.
 - Two parcels mean one strict Address request plus at most two Shipment-rating requests.
 - Browser retries are not automatic. A customer can explicitly try again after a displayed failure.
@@ -100,8 +102,22 @@ Shipment release is an authenticated admin action.
 - Replacement is never automatic and requires confirmation before purchase.
 - Replacement is blocked if its total postage and packaging exceed shipping revenue collected from the customer.
 - Paid-order data, rather than browser input, is used for the destination and parcel plan.
+- Checkout and replacement previews are reusable only when every parcel's stored recipient name matches the paid shipment's customer name. Older unpurchased quotes without recipient-name metadata require an explicitly requested replacement preview using the same persisted parcel plan and existing provider-call budget.
 
 ### 3.5 Label purchase
+
+The operator must choose **Yes** in the Sheet's confirmation showing each selected
+shipment's parcel count and postage total. Only then does the Sheet submit
+`quote_id` and `purchase_approved: true` to the authenticated label endpoint. Missing,
+false, or non-boolean approval is rejected before any purchase work. The shared
+purchase function enforces the same requirement. Approval covers all parcels in the
+confirmed quote; retries require confirmation again and retain the original quote
+for partial-purchase recovery. Previewing, payment, restock, and scheduled refreshes
+do not approve label purchases.
+
+Deploy the application and update the connected Sheet's `inventory-sync.gs`
+together. Older Sheet scripts omit approval and will be rejected without buying
+postage. No new database migration or provider calls are required for this gate.
 
 For each parcel, the label workflow:
 
@@ -113,6 +129,20 @@ For each parcel, the label workflow:
 6. Marks the checkout quote `purchased` once the associated label work succeeds.
 
 The normal maximum is one Shipment `GET` plus one buy `POST` per parcel. During an ambiguous network failure, recovery may require another `GET`; the workflow remains idempotent and does not create a new Shipment merely to recover a purchase.
+
+Before each new buy, the existing Shipment `GET` must show a destination name matching
+the paid shipment's customer name (ignoring case and repeated whitespace). A mismatch
+blocks purchase without an extra provider request. Previously purchased labels are
+recovered unchanged to prevent duplicate postage. Legacy partial purchases with an
+incorrect name on remaining parcels require operator review; they are not silently
+recreated or bought.
+
+EasyPost Shipment details are immutable after creation, so existing purchased labels
+and their dashboard recipient names cannot be renamed through this workflow. See
+[EasyPost Shipment documentation](https://docs.easypost.com/docs/shipments).
+The recipient-aware fingerprint version invalidates older checkout quote tokens;
+customers with those tokens must explicitly calculate shipping again. No database
+migration is required; parcel recipient names use the existing quote JSON fields.
 
 Never click or submit label purchase repeatedly while the first request is unresolved. Check the stored parcel and EasyPost Shipment before attempting recovery.
 

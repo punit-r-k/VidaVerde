@@ -11,6 +11,7 @@ import {
   serializeCachedShippingSelections
 } from "../lib/shippingQuoteCache.js";
 import { buildShippingPlan } from "../lib/shippingParcels.js";
+import { shippingQuotePayloadSchema } from "../lib/checkoutSchema.js";
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -32,6 +33,7 @@ const allRuntimeSource = [
 ].join("\n");
 
 const customer = {
+  name: "Test Customer",
   address1: "123 Main Street",
   address2: "Apt 4",
   city: "Austin",
@@ -57,6 +59,25 @@ test("quote fingerprints are HMACs and address or cart changes invalidate them",
   assert.notEqual(fingerprint({ customer: { ...customer, postalCode: "78702" } }), original);
   assert.notEqual(fingerprint({ items: [{ sku: "VV1", quantity: 2 }] }), original);
   assert.notEqual(fingerprint({ serviceLevel: "expedited" }), original);
+  assert.notEqual(fingerprint({ customer: { ...customer, name: "Another Customer" } }), original);
+  assert.equal(fingerprint({ customer: { ...customer, name: "  TEST   CUSTOMER " } }), original);
+});
+
+test("shipping quote requests require and retain the customer's name", () => {
+  const payload = {
+    checkoutSessionToken: "00000000-0000-4000-8000-000000000001",
+    customer,
+    items
+  };
+  assert.equal(shippingQuotePayloadSchema.parse(payload).customer.name, "Test Customer");
+  for (const name of [undefined, "", " ", "a", "a".repeat(121)]) {
+    assert.equal(shippingQuotePayloadSchema.safeParse({ ...payload, customer: { ...customer, name } }).success, false);
+  }
+  assert.match(storefront, /!shippingAddressErrors\.name/u);
+  const requestStart = storefront.indexOf("const shippingQuoteRequestPayload");
+  const requestEnd = storefront.indexOf("const shippingQuoteRequestFingerprint", requestStart);
+  assert.match(storefront.slice(requestStart, requestEnd), /name: String\(formValues\.name/u);
+  assert.match(storefront.slice(requestStart, requestEnd), /cartItems,\s*formValues\.name,/u);
 });
 
 test("production cost configuration requires explicit non-negative integers", () => {

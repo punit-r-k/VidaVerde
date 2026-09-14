@@ -1232,7 +1232,7 @@ function releaseSelectedShipments() {
     0
   );
   const confirmation = [
-    `Release ${previews.length} shipment(s) and purchase their labels?`,
+    `Approve purchasing all labels for these ${previews.length} shipment(s)?`,
     "",
     ...previews.map((entry) =>
       `${entry.name}: ${Number(entry.preview?.parcel_count || 0)} parcel(s), ${formatMoneyFromCents_(entry.preview?.postage_cents)}`
@@ -1251,7 +1251,7 @@ function releaseSelectedShipments() {
     const response = postJson_(
       `${settings.apiBaseUrl}/api/admin/shipments/${encodeURIComponent(entry.shipmentId)}/labels`,
       settings,
-      { quote_id: entry.preview.quote_id }
+      { quote_id: entry.preview.quote_id, purchase_approved: true }
     );
     if (response?.ok && ["label_purchased", "complete"].includes(String(response?.state || ""))) {
       const emailState = String(response?.tracking_email?.state || "");

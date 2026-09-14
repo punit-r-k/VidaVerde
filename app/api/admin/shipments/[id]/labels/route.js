@@ -14,7 +14,10 @@ const RATE_LIMIT = getRouteRateLimitConfig("ADMIN_SHIPMENT_LABELS_POST", {
   ipMax: 20,
   userMax: 10
 });
-const payloadSchema = z.object({ quote_id: z.uuid("Choose a valid release quote.") }).strict();
+const payloadSchema = z.object({
+  quote_id: z.uuid("Choose a valid release quote."),
+  purchase_approved: z.literal(true, { error: "Approve the quoted label purchase before buying labels." })
+}).strict();
 
 export async function POST(request, context) {
   const security = await secureAdminRoute(request, {
@@ -50,7 +53,8 @@ export async function POST(request, context) {
 
   try {
     const result = await purchaseReleasedShippingLabels(id.data, {
-      quoteId: payload.data.quote_id
+      quoteId: payload.data.quote_id,
+      purchaseApproved: payload.data.purchase_approved
     });
     if (result.state === "missing") {
       return respond.json({ error: "Shipment not found." }, { status: 404 });

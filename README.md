@@ -151,7 +151,8 @@ selects the fastest eligible 1–3-business-day rate. The faster-rate fallback f
 the response already received and does not make another EasyPost request.
 The server adds exact packaging cost to the selected postage and rounds the combined
 charge up to the nearest dollar; caps and implicit discounts are forbidden. The
-customer explicitly clicks **Calculate shipping** (or **Update shipping** after a
+customer enters their name and shipping address, then explicitly clicks
+**Calculate shipping** (or **Update shipping** after a
 change). Only the selected service and one deterministic local parcel plan are rated.
 The result is cached in Supabase for 45 minutes under an HMAC-SHA-256 fingerprint;
 the browser receives only an opaque quote token. Identical unexpired requests are
@@ -162,7 +163,15 @@ records; they never purchase labels. An operator releases up to ten selected row
 from **Shipping -> Release Selected Shipments** in the connected Google Sheet. The
 action reuses an unexpired checkout quote without rating, or lets an authenticated
 operator explicitly preview and confirm replacement postage when necessary. It then
-purchases each order independently. Preorder shipments cannot be released until
+purchases each order independently. Every label purchase, including a retry or
+replacement, requires the operator to approve the displayed postage costs. The
+purchase API requires both `quote_id` and `purchase_approved: true`; a quote ID alone
+cannot buy labels. Update `apps-script/inventory-sync.gs` in the connected Sheet
+alongside this API change; older scripts will be rejected without buying postage.
+The customer's name is used for the EasyPost recipient, and changing it requires a
+new shipping calculation. Legacy unpurchased quotes with generic or missing names
+require a replacement preview and approval. Existing purchased labels retain their
+original EasyPost recipient details. Preorder shipments cannot be released until
 every preorder item is ready. Carrier handoff is estimated for the
 next configured shipping day. With the current schedule, orders completed strictly
 before 7:00 AM Central on Saturday are estimated to be handed to the carrier that
