@@ -426,6 +426,51 @@ Recommended cadence:
 
 Because the internal ledger estimates overages, the EasyPost invoice remains authoritative. Update the two unit-cost environment variables if the contract changes.
 
+### Service financials in the operations workbook
+
+The **Financials** panel provides account billing evidence alongside the existing
+health estimates. Use **Vida Verde > Financials > Refresh / Continue Financials**
+after deploying the admin financials route and updating the bound Apps Script.
+The report includes the EasyPost wallet snapshot and all payment-log transaction
+types in the chosen inclusive UTC date range. See the README's service financials
+section for setup, history imports and the manual service invoice register.
+
+The implementation follows the provider's [Payment Log CSV fields](https://support.easypost.com/hc/en-us/articles/4405420574861-Payment-Log-CSV-Report),
+[Reports API](https://docs.easypost.com/docs/reports), and
+[User account fields](https://docs.easypost.com/docs/users). Payment amounts are
+unsigned in the report: source/target identify wallet credits and debits. The
+balance on each payment log comes from EasyPost; it is not reconstructed from
+local shipment purchases. Unknown directions/types remain visible for review.
+Amounts are normalized to cents, with the original provider amount preserved for
+sub-cent reconciliation. Funding is distinct from postage/fees to avoid counting
+the same money twice. Pending or rejected wallet payments are not settled spend.
+
+Provider budget per authenticated operator refresh:
+
+- One account read for the current wallet snapshot.
+- At most eight import API requests, with a 45-second Apps Script work budget
+  checked between requests. Stripe imports share that budget.
+- Requesting a payment log uses one report-list read and at most one report-create
+  call, with matching reports reused for five minutes. A spreadsheet document lock
+  prevents concurrent imports from that workbook. Separate workbooks can create
+  duplicate report objects, but cannot duplicate financial charges through this
+  reporting endpoint.
+- Reading a ready report uses one report read, one account read and one bounded
+  CSV download, returning 500 rows per page. New/empty/failed reports require only
+  the report read. Downloads never receive provider authorization headers; signed
+  report URLs remain on the server and redirects are refused.
+- These are account/report operations, not rating, address verification, label
+  purchase or tracking calls. They do not reserve the checkout quote budget or
+  increment billable-shipping counters. No new scheduled job is installed, and
+  report creation explicitly disables report emails.
+
+Always check the import completion status and service coverage before using the
+totals. Retained history is marked stale when a provider is unavailable. Direct
+carrier charges and invoices from other services belong in **Service Expenses**
+when absent from an automatic feed; the app's Supabase/SMTP credentials do not
+grant billing access to those vendors. Current wallet balance can differ from a
+historical report's closing balance due to activity outside the selected range.
+
 ## 10. Incident playbooks
 
 ### Customers cannot obtain a quote

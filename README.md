@@ -83,6 +83,82 @@ Spreadsheet toggle for stock visibility:
 - Use `Settings!B2` (`Show stock on website`) checkbox to show/hide stock pills
   such as `Only 5 left` and `Sold Out` on the storefront.
 
+Financial distributions sheet:
+- `Financial Distributions` shows the current calendar year total and current
+  calendar quarter total above the monthly rows, which remain newest first.
+- The header and both total rows stay frozen while scrolling. Totals use the same
+  collected amounts, shipping deduction, and 15%/85% split as the monthly rows;
+  test orders and orders before July 1, 2026 are excluded.
+- After updating the connected spreadsheet's Apps Script from
+  `apps-script/inventory-sync.gs`, run `refreshFinancialDistributionsSummary_()`
+  to apply the layout. Future order syncs also refresh it automatically.
+
+### Service financials panel
+
+Deploy the site with `/api/admin/financials`, copy the updated
+`apps-script/inventory-sync.gs` into the spreadsheet's bound Apps Script project,
+and reload the workbook. Run **Vida Verde > Financials > Refresh / Continue
+Financials** (or run `syncFinancials` in the script editor). **Sync All** also
+refreshes financials. No new time trigger or database migration is required.
+
+- **Financials** contains current balances, service connection status, totals by
+  service/mode/currency, and a filterable transaction report with charges, payments,
+  refunds, transfers, fees, wallet movements, wallet balances, and provider IDs.
+- Set the yellow **B3** and **D3** cells to the inclusive start/end dates you want
+  (`YYYY-MM-DD`, UTC). The initial range is the current month. To import all
+  history, use the date the accounts opened as the start. There is no July 2026
+  distribution cutoff on service financials.
+- EasyPost supplies its **Payment Log report**, including postage, label,
+  tracking, insurance, carrier-adjustment and convenience-fee breakdowns. The
+  wallet snapshot shows the recharge threshold, recharge amount, and low/negative
+  balance status. Wallet billing requires the production EasyPost key already
+  configured **on the server**; a local test key displays an explicit unavailable
+  status and never reads live billing.
+- Stripe supplies available/pending balances and its complete balance-transaction
+  feed for the selected dates: customer charges, processing fees, refunds,
+  disputes/adjustments, payouts, and transfers. Its configured key needs read access
+  to the account, balance and balance transactions. Test and production data,
+  accounts, and currencies remain separate. Provider API keys stay on the server.
+- **Service Expenses** is the editable invoice register for Vercel, Supabase,
+  email/Google Workspace, domains, direct carrier bills, and other services whose
+  billing credentials are not connected. Enter a date, service, `USD`, type
+  (`Charge`, `Refund`, `Wallet funding`, `Wallet withdrawal`), positive dollar
+  amount, status (`Due`, `Paid`, `Void`), and unique invoice/receipt ID. Description,
+  payment source and receipt URL are optional. Update the existing invoice's status
+  when paid; use a separate receipt ID for a refund. Do not enter transactions
+  already supplied by EasyPost or Stripe. Manual entries are never overwritten.
+- Wallet loads and bank payouts are transfers, not service expenses. Fee
+  breakdowns are already part of their parent transactions. Pending/failed EasyPost
+  payments are excluded from settled totals; credited but not bank-settled funding
+  is flagged. Stripe pending transactions affect its pending balance. Unclassified
+  adjustments stay visible and require review before treating them as expenses.
+- Imports use windows of at most 31 days and resume across refreshes. If the panel
+  says **Partial import**, run **Refresh / Continue Financials** again after EasyPost
+  prepares the report. A refresh handles at most eight import requests and checks a
+  45-second work budget between requests. A completed refresh starts a new snapshot
+  on the next run; matching EasyPost reports may be reused for five minutes.
+- The hidden **Financial Data** tab retains normalized history, keyed by service,
+  account, mode and transaction ID. Replayed pages update that transaction rather
+  than duplicate it. Do not edit this tab. The archive stops at 50,000 records with
+  an error; archive the workbook before continuing at that size. A report download
+  over 8 MiB needs a shorter date window. No row limit silently truncates history.
+- Totals are provisional until every connected feed completes the selected window.
+  Unavailable services show unknown balances; retained history is marked stale.
+  Current wallet balances are timestamped snapshots, not historical closing
+  balances. EasyPost's original sub-cent amount is retained beside rounded cents
+  for reconciliation. Use the service's invoice as the final billing authority.
+
+Financial reporting is restricted to `admin` / `ops_admin`. GET requests only read
+data. The POST action creates an EasyPost CSV report with report email disabled;
+it cannot fund a wallet, buy a label, issue a refund, or charge a payment method.
+The default Google Sheets `ops_admin` role already has access. Shared workbook
+editors can see its financial history and invoice register.
+
+Before putting an updated script into operational use, verify it in a workbook
+copy: reload the menu, import one short date range, continue a pending report,
+repeat the import to check that IDs do not duplicate, filter the ledger, add/pay a
+sample manual invoice, and verify that a failed refresh preserves prior history.
+
 Email signup sheet:
 - A dedicated `Email List` sheet is created automatically during sync.
 - Active subscribers appear in `Signed Up At`, `Email`, `Source`, and `Remove`.

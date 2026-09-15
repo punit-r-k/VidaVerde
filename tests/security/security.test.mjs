@@ -59,6 +59,8 @@ const privilegedEndpoints = [
   { name: "admin shipment labels", method: "POST", path: "/api/admin/shipments/00000000-0000-4000-8000-000000000000/labels", body: {} },
   { name: "admin prep", method: "GET", path: "/api/admin/prep" },
   { name: "admin health", method: "GET", path: "/api/admin/health" },
+  { name: "admin financials", method: "GET", path: "/api/admin/financials" },
+  { name: "admin financial report", method: "POST", path: "/api/admin/financials", body: {} },
   { name: "admin pickup reminders", method: "POST", path: "/api/admin/pickup-reminders", body: {} },
   { name: "admin email jobs", method: "POST", path: "/api/admin/email-jobs", body: {} },
   { name: "admin inventory get", method: "GET", path: "/api/admin/inventory" },
@@ -326,6 +328,23 @@ test("security regression suite", { timeout: 300_000 }, async (t) => {
       });
       assert.equal(response.status, 401);
     }
+  });
+
+  await t.test("financial reporting rejects inventory-only access and invalid report requests before provider calls", async () => {
+    const inventoryToken = createAdminJwt({ roles: ["inventory_admin"] });
+    const denied = await requestJson("/api/admin/financials", { headers: { Authorization: `Bearer ${inventoryToken}` } });
+    assert.equal(denied.response.status, 403);
+    const opsToken = createAdminJwt({ roles: ["ops_admin"] });
+    const headers = { Authorization: `Bearer ${opsToken}`, "Content-Type": "application/json" };
+    for (const query of ["?view=easypost&report=../../users", "?view=stripe&start=2026-02-30&end=2026-03-01"]) {
+      const invalid = await requestJson("/api/admin/financials" + query, { headers });
+      assert.equal(invalid.response.status, 400);
+      assert.match(invalid.response.headers.get("cache-control"), /no-store/);
+    }
+    const oversized = await requestJson("/api/admin/financials", { method: "POST", headers, body: JSON.stringify({ padding: "x".repeat(1100) }) });
+    assert.equal(oversized.response.status, 413);
+    const invalid = await requestJson("/api/admin/financials", { method: "POST", headers, body: JSON.stringify({ start: "2026-01-01", end: "2026-04-01" }) });
+    assert.equal(invalid.response.status, 400);
   });
 
   await t.test("admin query params reject injection payloads", async () => {

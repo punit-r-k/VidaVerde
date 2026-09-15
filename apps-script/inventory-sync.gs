@@ -9,6 +9,27 @@ const CONFIG = {
   PUNIT_MONTHLY_PAYOUTS_SHEET_NAME: "Punit Monthly Payouts",
   FINANCIAL_DISTRIBUTIONS_SHEET_NAME: "Financial Distributions",
   FINANCIAL_DISTRIBUTIONS_START_DATE: "2026-07-01",
+  FINANCIALS: {
+    SHEET_NAME: "Financials",
+    DATA_SHEET_NAME: "Financial Data",
+    EXPENSE_SHEET_NAME: "Service Expenses",
+    STATE_PROPERTY: "FINANCIAL_IMPORT_V1",
+    START_CELL: "B3",
+    END_CELL: "D3",
+    STATUS_CELL: "A5",
+    REPORT_START_ROW: 7,
+    MAX_REQUESTS: 8,
+    MAX_RUN_MS: 45000,
+    MAX_RECORDS: 50000,
+    HEADERS: ["Date / time (UTC)", "Service", "Mode", "Currency", "Type", "Status", "From", "To",
+      "Amount", "Fee (included)", "Net movement", "Wallet balance", "Service expense", "Transaction ID",
+      "Reference", "Details", "Postage", "Label fee", "Tracking fee", "Insurance", "Adjustment",
+      "Convenience fee", "Report ID", "Provider amount (original)", "Available on (UTC)", "Review"],
+    EXPENSE_HEADERS: ["Date (YYYY-MM-DD)", "Service", "Currency", "Type", "Amount", "Status",
+      "Invoice / receipt ID", "Description", "Paid via", "Receipt URL"],
+    SUMMARY_HEADERS: ["Service", "Mode", "Currency", "Money in", "Money out", "Included fees",
+      "Net movement", "Service expenses", "Unpaid invoices", "Transactions", "Needs review / unsettled"]
+  },
   PUNIT_PAYOUT_EMAIL_RECIPIENTS: [
     "vidaverdemicrogreens@gmail.com",
     "punit@peridotkonda.com"
@@ -46,6 +67,19 @@ const CONFIG = {
     HEADER_ROW: 1,
     START_ROW: 2
   },
+  FINANCIAL_DISTRIBUTIONS: {
+    HEADER_ROW: 1,
+    SUMMARY_START_ROW: 2,
+    MONTH_START_ROW: 4,
+    HEADERS: [
+      "Period",
+      "Total Collected",
+      "Shipping",
+      "Net After Shipping",
+      "Punit (15%)",
+      "Vida Verde (85%)"
+    ]
+  },
   SHIPMENTS: {
     HEADER_ROW: 1,
     START_ROW: 2
@@ -81,6 +115,10 @@ function onOpen() {
   const payoutMenu = ui
     .createMenu("Payouts")
     .addItem("Send Previous Month Payout", "sendMonthlyPunitPayoutReport");
+  const financialMenu = ui
+    .createMenu("Financials")
+    .addItem("Refresh / Continue Financials", "syncFinancials")
+    .addItem("Open Service Expense Register", "openServiceExpenses");
 
   ui
     .createMenu("Vida Verde")
@@ -89,6 +127,7 @@ function onOpen() {
     .addSubMenu(shippingMenu)
     .addSubMenu(emailMenu)
     .addSubMenu(payoutMenu)
+    .addSubMenu(financialMenu)
     .addSeparator()
     .addItem("Set Up / Reset Automations", "setupTriggers")
     .addToUi();
@@ -296,6 +335,286 @@ function resetPreorderReadyEmailTrigger_() {
     .create();
 }
 
+function ensureFinancialSheet_(name, columns) {
+  const book = SpreadsheetApp.getActive();
+  const sheet = book.getSheetByName(name) || book.insertSheet(name);
+  if (sheet.getMaxColumns() < columns) sheet.insertColumnsAfter(sheet.getMaxColumns(), columns - sheet.getMaxColumns());
+  return sheet;
+}
+
+function ensureFinancialRows_(sheet, count) {
+  if (sheet.getMaxRows() < count) sheet.insertRowsAfter(sheet.getMaxRows(), count - sheet.getMaxRows());
+}
+
+function ensureFinancials_() {
+  const layout = CONFIG.FINANCIALS;
+  const sheet = ensureFinancialSheet_(layout.SHEET_NAME, layout.HEADERS.length);
+  sheet.getRange("A1").setValue("SERVICE FINANCIALS").setFontWeight("bold").setFontSize(18);
+  sheet.getRange("A3").setValue("From (UTC)");
+  sheet.getRange("C3").setValue("Through (UTC)");
+  const today = Utilities.formatDate(new Date(), "UTC", "yyyy-MM-dd");
+  for (const entry of [[layout.START_CELL, today.slice(0, 8) + "01"], [layout.END_CELL, today]]) {
+    const cell = sheet.getRange(entry[0]);
+    if (!cell.getValue()) cell.setNumberFormat("@").setValue(entry[1]);
+    cell.setBackground("#fff2cc");
+  }
+  sheet.getRange("A2").setValue("Choose any history range, then Vida Verde > Financials > Refresh / Continue Financials. Dates are inclusive and use UTC.");
+  sheet.getRange("A6").setValue("Live balances are current snapshots. Period totals use imported activity; transfers are separate from expenses. Blank means unknown / not applicable.");
+  const expenses = ensureFinancialSheet_(layout.EXPENSE_SHEET_NAME, layout.EXPENSE_HEADERS.length);
+  expenses.getRange(1, 1, 1, layout.EXPENSE_HEADERS.length).setValues([layout.EXPENSE_HEADERS]).setFontWeight("bold").setBackground("#d9ead3");
+  expenses.setFrozenRows(1);
+  expenses.getRange(1, 1).setNote("Enter actual invoices for Vercel, Supabase, email, domains, carriers or other paid services. Never re-enter a transaction already in an automatic feed. One row per invoice/receipt; update its status when paid. Amount is positive USD dollars. Use distinct receipt IDs for refunds.");
+  const inputRows = Math.max(expenses.getMaxRows() - 1, 1);
+  expenses.getRange(2, 3, inputRows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["USD"], true).setAllowInvalid(false).build());
+  expenses.getRange(2, 4, inputRows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["Charge", "Refund", "Wallet funding", "Wallet withdrawal"], true).setAllowInvalid(false).build());
+  expenses.getRange(2, 6, inputRows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["Paid", "Due", "Void"], true).setAllowInvalid(false).build());
+  expenses.getRange(2, 5, inputRows, 1).setNumberFormat("#,##0.00");
+  expenses.setColumnWidths(1, layout.EXPENSE_HEADERS.length, 145);
+  const data = ensureFinancialSheet_(layout.DATA_SHEET_NAME, 2);
+  data.getRange(1, 1, 1, 2).setValues([["Transaction key", "Financial record (managed by sync)"]]);
+  if (!data.isSheetHidden()) data.hideSheet();
+  return { sheet, expenses, data };
+}
+
+function openServiceExpenses() {
+  const sheets = ensureFinancials_();
+  SpreadsheetApp.getActive().setActiveSheet(sheets.expenses);
+}
+
+function financialInputError_(message) {
+  const error = new Error(message);
+  error.financialInput = true;
+  return error;
+}
+
+function financialDate_(value) {
+  const text = value instanceof Date ? Utilities.formatDate(value, "UTC", "yyyy-MM-dd") : String(value || "").trim();
+  const timestamp = Date.parse(text + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || !Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== text) {
+    throw financialInputError_("Use valid YYYY-MM-DD financial dates.");
+  }
+  return text;
+}
+
+function financialWindow_(start, end) {
+  return { start, end: new Date(Math.min(Date.parse(end), Date.parse(start) + 30 * 86400000)).toISOString().slice(0, 10) };
+}
+
+function financialRecordKey_(row) {
+  return [row.service, row.mode, row.account, row.id].join(":");
+}
+
+function mergeFinancialRecords_(records, rows) {
+  const newKeys = new Set(rows.map(financialRecordKey_).filter((key) => !records.has(key)));
+  if (records.size + newKeys.size > CONFIG.FINANCIALS.MAX_RECORDS) throw financialInputError_("Financial archive has reached 50,000 records. Archive this workbook before continuing.");
+  for (const row of rows) records.set(financialRecordKey_(row), row);
+}
+
+function readManualFinancials_(values) {
+  const rows = [], seen = new Set();
+  for (let index = 0; index < values.length; index += 1) {
+    const cells = values[index];
+    if (cells.every((cell) => cell === "")) continue;
+    const fail = () => { throw financialInputError_(`Check Service Expenses row ${index + 2}: date, service, USD, type, positive amount, status, and unique receipt ID are required.`); };
+    let date;
+    try { date = financialDate_(cells[0]); } catch { fail(); }
+    const service = String(cells[1] || "").trim();
+    const currency = String(cells[2] || "").trim().toUpperCase();
+    const type = String(cells[3] || "").trim();
+    const amount = Number(cells[4]);
+    const cents = Math.round(amount * 100);
+    const status = String(cells[5] || "").trim();
+    const id = String(cells[6] || "").trim();
+    const key = service.toLowerCase() + ":" + id;
+    if (!service || currency !== "USD" || !["Charge", "Refund", "Wallet funding", "Wallet withdrawal"].includes(type) ||
+        !Number.isSafeInteger(cents) || cents <= 0 || Math.abs(amount * 100 - cents) > 0.00001 ||
+        !["Paid", "Due", "Void"].includes(status) || !id || seen.has(key)) fail();
+    seen.add(key);
+    if (status === "Void") continue;
+    const transfer = type.startsWith("Wallet");
+    const direction = ["Refund", "Wallet withdrawal"].includes(type) ? 1 : -1;
+    rows.push({ service, mode: "manual", account: "invoice-register", id, created: date + "T00:00:00.000Z",
+      currency, divisor: 100, type, status, gross: cents, fee: null, net: direction * cents,
+      expense: transfer ? 0 : -direction * cents, due: status === "Due" ? -direction * cents : 0,
+      posted: status === "Paid", review: false, source: String(cells[8] || "External payment"), target: service,
+      description: String(cells[7] || ""), reference: id, raw_amount: String(amount) });
+  }
+  return rows;
+}
+
+function summarizeFinancials_(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = [row.service, row.mode, row.currency].join(":");
+    const group = groups.get(key) || { service: row.service, mode: row.mode, currency: row.currency,
+      divisor: row.divisor, incoming: 0, outgoing: 0, fees: 0, net: 0, expense: 0, due: 0, count: 0, review: 0 };
+    group.count += 1;
+    group.due += row.due || 0;
+    if (row.review || !row.posted || row.status === "pending" || row.net === null || row.expense === null) group.review += 1;
+    if (row.posted) {
+      if (Number.isSafeInteger(row.net)) {
+        group.incoming += Math.max(0, row.net);
+        group.outgoing += Math.max(0, -row.net);
+        group.net += row.net;
+      }
+      if (Number.isSafeInteger(row.fee)) group.fees += row.fee;
+      if (Number.isSafeInteger(row.expense)) group.expense += row.expense;
+    }
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => [a.service, a.mode, a.currency].join(":").localeCompare([b.service, b.mode, b.currency].join(":")));
+}
+
+function financialDisplayRow_(row) {
+  const money = (value) => Number.isSafeInteger(value) ? value / row.divisor : "";
+  return [row.created, row.service, row.mode, row.currency, row.type, row.status, row.source, row.target,
+    money(row.gross), money(row.fee), money(row.net), money(row.balance), money(row.expense), row.id,
+    row.reference || "", row.description || "", money(row.postage), money(row.label), money(row.tracking),
+    money(row.insurance), money(row.adjustment), money(row.convenience), row.report || "", row.raw_amount || "",
+    row.available_on || "", row.review ? "Review classification / settlement" : !row.posted ? "Not included in settled totals" : ""];
+}
+
+function renderFinancials_(sheet, summary, records, manualRows, range, status) {
+  const layout = CONFIG.FINANCIALS;
+  const scopes = new Set(summary.connections.filter((connection) => connection.status === "connected")
+    .map((connection) => [connection.service, connection.mode, connection.account].join(":")));
+  // If an account is unavailable, keep its cached history visible but mark the
+  // whole report stale. Never combine an old account with a newly connected one.
+  const unavailable = new Set(summary.connections.filter((connection) => connection.status === "unavailable").map((connection) => connection.service));
+  // Keep unavailable accounts in separate groups; account identity is shown in
+  // the details so two historical accounts cannot silently become one balance.
+  const rows = [...records.values()].filter((row) => scopes.has([row.service, row.mode, row.account].join(":")) || unavailable.has(row.service))
+    .map((row) => unavailable.has(row.service) ? { ...row, service: row.service + " (cached " + row.account + ")" } : row)
+    .concat(manualRows).filter((row) => row.created.slice(0, 10) >= range.start && row.created.slice(0, 10) <= range.end)
+    .sort((a, b) => b.created.localeCompare(a.created) || financialRecordKey_(a).localeCompare(financialRecordKey_(b)));
+  const output = [], headers = [];
+  const addHeader = (values) => { headers.push(layout.REPORT_START_ROW + output.length); output.push(values); };
+  addHeader(["CURRENT BALANCES", "Mode", "Currency", "Available / wallet", "Pending", "Recharge threshold", "Recharge amount", "Health", "Checked at (UTC)"]);
+  for (const balance of summary.balances) {
+    const amount = (value) => Number.isSafeInteger(value) ? value / balance.divisor : "";
+    output.push([balance.service, balance.mode, balance.currency, amount(balance.available), amount(balance.pending),
+      amount(balance.threshold), amount(balance.recharge), balance.status, balance.checked_at]);
+  }
+  output.push([]);
+  addHeader(["SERVICE COVERAGE", "Status", "Details"]);
+  summary.connections.forEach((connection) => output.push([connection.service, connection.status, connection.message || `Account: ${connection.account} (${connection.mode})`]));
+  output.push([]);
+  addHeader([`ACTIVITY: ${range.start} through ${range.end} (UTC)`]);
+  addHeader(layout.SUMMARY_HEADERS);
+  for (const group of summarizeFinancials_(rows)) output.push([group.service, group.mode, group.currency,
+    group.incoming / group.divisor, group.outgoing / group.divisor, group.fees / group.divisor, group.net / group.divisor,
+    group.expense / group.divisor, group.due / group.divisor, group.count, group.review]);
+  output.push(["Totals are provisional until the import completes. Review counts flag pending, failed, credited-before-bank-settlement, or unclassified activity."]);
+  output.push(["Funding and payouts are transfers. Fee breakdowns are included in transactions, never added again. Manual entries cover only invoices absent from automatic feeds."]);
+  output.push(["EasyPost retains original sub-cent amounts; displayed amounts round to cents. Current balance and a historical period's last balance can differ."]);
+  output.push([]);
+  const ledgerHeader = layout.REPORT_START_ROW + output.length;
+  addHeader(layout.HEADERS);
+  output.push(...rows.map(financialDisplayRow_));
+  const width = layout.HEADERS.length;
+  const matrix = output.map((row) => row.concat(Array(width - row.length).fill("")));
+  ensureFinancialRows_(sheet, matrix.length + layout.REPORT_START_ROW);
+  if (sheet.getFilter()) sheet.getFilter().remove();
+  sheet.getRange(layout.REPORT_START_ROW, 1, Math.max(sheet.getLastRow() - layout.REPORT_START_ROW + 1, matrix.length), width).clearContent().clearFormat();
+  sheet.getRange(layout.REPORT_START_ROW, 1, matrix.length, width).setValues(sanitizeSheetRows_(matrix));
+  for (const row of headers) sheet.getRange(row, 1, 1, width).setFontWeight("bold").setBackground("#d9ead3");
+  if (rows.length) {
+    sheet.getRange(ledgerHeader, 1, rows.length + 1, width).createFilter();
+    for (const columns of [[9, 5], [17, 6]]) sheet.getRange(ledgerHeader + 1, columns[0], rows.length, columns[1]).setNumberFormat("#,##0.00#;[Red]-#,##0.00#");
+  }
+  sheet.setFrozenRows(layout.REPORT_START_ROW - 1);
+  sheet.setFrozenColumns(2);
+  sheet.setColumnWidths(1, width, 145);
+  sheet.setColumnWidth(1, 210);
+  sheet.setColumnWidth(16, 320);
+  sheet.getRange(layout.STATUS_CELL).setValue(sanitizeSheetText_(status)).setFontWeight("bold").setBackground(status.startsWith("Complete") && !status.includes("unavailable:") ? "#d9ead3" : "#fff2cc");
+}
+
+function syncFinancials() {
+  const lock = LockService.getDocumentLock() || LockService.getScriptLock();
+  if (!lock.tryLock(1000)) { toastIfAvailable_("Financial import already running.", "Financials", 5); return; }
+  let sheets;
+  try {
+    sheets = ensureFinancials_();
+    const layout = CONFIG.FINANCIALS;
+    const range = { start: financialDate_(sheets.sheet.getRange(layout.START_CELL).getValue()), end: financialDate_(sheets.sheet.getRange(layout.END_CELL).getValue()) };
+    if (range.start > range.end || range.end > new Date().toISOString().slice(0, 10)) throw financialInputError_("Choose a start date before the end date, through today or earlier.");
+    const settings = getSettings_();
+    const base = settings.apiBaseUrl + "/api/admin/financials";
+    const summary = getJson_(base, settings);
+    const records = new Map();
+    if (sheets.data.getLastRow() > 1) {
+      for (const row of sheets.data.getRange(2, 1, sheets.data.getLastRow() - 1, 2).getValues()) {
+        if (row[0] && row[1]) records.set(String(row[0]), JSON.parse(row[1]));
+      }
+    }
+    const manualRows = readManualFinancials_(sheets.expenses.getLastRow() > 1 ? sheets.expenses.getRange(2, 1, sheets.expenses.getLastRow() - 1, layout.EXPENSE_HEADERS.length).getValues() : []);
+    const props = PropertiesService.getDocumentProperties() || PropertiesService.getScriptProperties();
+    const key = JSON.stringify([settings.apiBaseUrl, range, summary.connections.filter((row) => row.status !== "manual").map((row) => [row.service, row.status, row.account, row.mode])]);
+    let state = JSON.parse(props.getProperty(layout.STATE_PROPERTY) || "null");
+    if (!state || state.key !== key || state.complete) state = { key, start: range.start, phase: "stripe", cursor: null, report: null, offset: 0, complete: false };
+    const connected = new Set(summary.connections.filter((row) => row.status === "connected").map((row) => row.service));
+    const started = Date.now();
+    let requests = 0, problem = "";
+    while (!state.complete && requests < layout.MAX_REQUESTS && Date.now() - started < layout.MAX_RUN_MS) {
+      const window = financialWindow_(state.start, range.end);
+      try {
+        if (state.phase === "stripe") {
+          if (connected.has("Stripe")) {
+            const query = `?view=stripe&start=${window.start}&end=${window.end}` + (state.cursor ? `&cursor=${encodeURIComponent(state.cursor)}` : "");
+            requests += 1;
+            const page = getJson_(base + query, settings);
+            mergeFinancialRecords_(records, page.rows);
+            state.cursor = page.next;
+          }
+          if (!state.cursor || !connected.has("Stripe")) state.phase = "easypost";
+        } else if (connected.has("EasyPost")) {
+          if (!state.report) {
+            requests += 1;
+            const result = postJson_(base, settings, window);
+            if (!result.ok) throw new Error("report_unavailable");
+            state.report = result.report.id;
+          } else {
+            requests += 1;
+            const page = getJson_(base + `?view=easypost&report=${encodeURIComponent(state.report)}&offset=${state.offset}`, settings);
+            if (page.report.status === "new") break;
+            if (page.report.status === "failed") { state.report = null; throw new Error("report_failed"); }
+            if (page.report.start !== window.start || page.report.end !== window.end) throw new Error("report_window_changed");
+            mergeFinancialRecords_(records, page.rows);
+            if (page.next !== null) state.offset = page.next;
+            else state.phase = "next";
+          }
+        } else state.phase = "next";
+        if (state.phase === "next") {
+          state.complete = window.end === range.end;
+          if (!state.complete) state.start = new Date(Date.parse(window.end) + 86400000).toISOString().slice(0, 10);
+          state.phase = "stripe"; state.cursor = null; state.report = null; state.offset = 0;
+        }
+      } catch (error) {
+        problem = error.financialInput ? error.message : "Import interrupted. Prior data retained; check billing permissions, then Refresh / Continue Financials.";
+        break;
+      }
+    }
+    // Commit records before advancing the cursor: a timeout can replay a page,
+    // and stable provider/account/mode/transaction keys make that replay harmless.
+    const stored = [...records].map(([key, row]) => [key, JSON.stringify(row)]);
+    if (stored.length) {
+      ensureFinancialRows_(sheets.data, stored.length + 1);
+      sheets.data.getRange(2, 1, stored.length, 2).setValues(sanitizeSheetRows_(stored));
+    }
+    props.setProperty(layout.STATE_PROPERTY, JSON.stringify(state));
+    const unavailable = summary.connections.filter((row) => row.status === "unavailable").map((row) => row.service);
+    const progress = problem || (state.complete ? "Complete for connected feeds" : `Partial import: ${state.start}, ${state.phase}. Refresh / Continue Financials to finish.`);
+    const status = `${progress}${unavailable.length ? "; unavailable: " + unavailable.join(", ") + ". Cached history may be stale." : ""} | Checked ${summary.checked_at}`;
+    renderFinancials_(sheets.sheet, summary, records, manualRows, range, status);
+    toastIfAvailable_(progress, "Financials", 6);
+  } catch (error) {
+    const message = error.financialInput ? error.message : "Check dates, Service Expenses entries, deployed API, and billing permissions; then retry.";
+    if (sheets) sheets.sheet.getRange(CONFIG.FINANCIALS.STATUS_CELL).setValue("Refresh failed. Existing report is stale. " + message).setBackground("#f4cccc");
+    toastIfAvailable_("Financials refresh failed; prior data retained. Check dates, expense entries and billing access.", "Financials", 8);
+  } finally { lock.releaseLock(); }
+}
+
 function masterSync() {
   const steps = [
     { name: "Inventory", run: syncInventory },
@@ -303,7 +622,8 @@ function masterSync() {
     { name: "Orders", run: syncOrders },
     { name: "Shipments", run: syncShipments },
     { name: "Email List", run: syncEmailSignups },
-    { name: "Health", run: syncHealthCheck }
+    { name: "Health", run: syncHealthCheck },
+    { name: "Financials", run: syncFinancials }
   ];
   const failed = [];
 
@@ -625,29 +945,56 @@ function getPunitPayoutForMonth_(monthKey) {
 
 function refreshFinancialDistributionsSummary_() {
   const sheet = ensureFinancialDistributionsSheet_();
+  const layout = CONFIG.FINANCIAL_DISTRIBUTIONS;
+  const columnCount = layout.HEADERS.length;
   const distributionStart = CONFIG.FINANCIAL_DISTRIBUTIONS_START_DATE;
   const distributionStartParts = distributionStart.split("-").map(Number);
-  const formula = `=LET(distributionStart,DATE(${distributionStartParts[0]},${distributionStartParts[1]},${distributionStartParts[2]}),firstMonth,EOMONTH(MIN(FILTER(Orders!A2:A,Orders!A2:A<>"")),0),monthCount,DATEDIF(firstMonth,EOMONTH(TODAY(),0),"M")+1,months,ARRAYFORMULA(EOMONTH(EOMONTH(TODAY(),0),-SEQUENCE(monthCount,1,0,1))),totals,MAP(months,LAMBDA(monthEnd,SUMIFS(Orders!R2:R,Orders!A2:A,">="&(EOMONTH(monthEnd,-1)+1),Orders!A2:A,"<"&(monthEnd+1),Orders!A2:A,">="&distributionStart,Orders!Y2:Y,FALSE))),shipping,MAP(months,LAMBDA(monthEnd,SUMIFS(Orders!M2:M,Orders!A2:A,">="&(EOMONTH(monthEnd,-1)+1),Orders!A2:A,"<"&(monthEnd+1),Orders!A2:A,">="&distributionStart,Orders!Y2:Y,FALSE))),net,ARRAYFORMULA(totals-shipping),{"Month End","Total Collected","Shipping","Net After Shipping","Punit (15%)","Vida Verde (85%)";months,totals,shipping,net,ARRAYFORMULA(net*15%),ARRAYFORMULA(net*85%)})`;
-  const rowCount = Math.max(sheet.getMaxRows(), 2);
+  const headers = layout.HEADERS.map((header) => `"${header}"`).join(",");
+  const formula = [
+    `=LET(distributionStart,DATE(${distributionStartParts[0]},${distributionStartParts[1]},${distributionStartParts[2]}),`,
+    'currentYear,YEAR(TODAY()),currentQuarter,ROUNDUP(MONTH(TODAY())/3,0),',
+    'firstMonth,EOMONTH(IFERROR(MIN(FILTER(Orders!A2:A,Orders!A2:A<>"")),TODAY()),0),',
+    'monthCount,DATEDIF(firstMonth,EOMONTH(TODAY(),0),"M")+1,',
+    'months,ARRAYFORMULA(EOMONTH(EOMONTH(TODAY(),0),-SEQUENCE(monthCount,1,0,1))),',
+    'periodStarts,{DATE(currentYear,1,1);DATE(currentYear,currentQuarter*3-2,1);ARRAYFORMULA(EOMONTH(months,-1)+1)},',
+    'periodEnds,{DATE(currentYear+1,1,1);DATE(currentYear,currentQuarter*3+1,1);ARRAYFORMULA(months+1)},',
+    'periods,{currentYear&" Total";"Q"&currentQuarter&" "&currentYear&" Total";months},',
+    'totals,MAP(periodStarts,periodEnds,LAMBDA(periodStart,periodEnd,SUMIFS(Orders!R2:R,Orders!A2:A,">="&periodStart,Orders!A2:A,"<"&periodEnd,Orders!A2:A,">="&distributionStart,Orders!Y2:Y,FALSE))),',
+    'shipping,MAP(periodStarts,periodEnds,LAMBDA(periodStart,periodEnd,SUMIFS(Orders!M2:M,Orders!A2:A,">="&periodStart,Orders!A2:A,"<"&periodEnd,Orders!A2:A,">="&distributionStart,Orders!Y2:Y,FALSE))),',
+    'net,ARRAYFORMULA(totals-shipping),',
+    `{${headers};periods,totals,shipping,net,ARRAYFORMULA(net*15%),ARRAYFORMULA(net*85%)})`
+  ].join("");
 
-  if (sheet.getMaxColumns() < 6) {
-    sheet.insertColumnsAfter(sheet.getMaxColumns(), 6 - sheet.getMaxColumns());
+  if (sheet.getMaxRows() < layout.MONTH_START_ROW) {
+    sheet.insertRowsAfter(sheet.getMaxRows(), layout.MONTH_START_ROW - sheet.getMaxRows());
+  }
+  const rowCount = sheet.getMaxRows();
+
+  if (sheet.getMaxColumns() < columnCount) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), columnCount - sheet.getMaxColumns());
   }
 
-  sheet.getRange(1, 1, rowCount, 6).clearContent();
-  sheet.getRange(1, 1).setFormula(formula);
+  sheet.getRange(layout.HEADER_ROW, 1, rowCount, columnCount).clearContent();
+  sheet.getRange(layout.HEADER_ROW, 1).setFormula(formula);
   sheet
-    .getRange(1, 1, 1, 6)
+    .getRange(layout.HEADER_ROW, 1, 1, columnCount)
     .setFontWeight("bold")
     .setBackground("#e6e6e6");
   sheet
-    .getRange(2, 1, rowCount - 1, 1)
+    .getRange(layout.SUMMARY_START_ROW, 1, layout.MONTH_START_ROW - layout.SUMMARY_START_ROW, columnCount)
+    .setFontWeight("bold")
+    .setBackground("#e2f0d9");
+  sheet
+    .getRange(layout.SUMMARY_START_ROW, 1, layout.MONTH_START_ROW - layout.SUMMARY_START_ROW, 1)
+    .setNumberFormat("@");
+  sheet
+    .getRange(layout.MONTH_START_ROW, 1, rowCount - layout.MONTH_START_ROW + 1, 1)
     .setNumberFormat("mmm d, yyyy");
   sheet
-    .getRange(2, 2, rowCount - 1, 5)
+    .getRange(layout.SUMMARY_START_ROW, 2, rowCount - layout.SUMMARY_START_ROW + 1, columnCount - 1)
     .setNumberFormat("$#,##0.00");
-  sheet.setFrozenRows(1);
-  sheet.setColumnWidth(1, 110);
+  sheet.setFrozenRows(layout.MONTH_START_ROW - 1);
+  sheet.setColumnWidth(1, 160);
   sheet.setColumnWidth(2, 120);
   sheet.setColumnWidth(3, 100);
   sheet.setColumnWidth(4, 135);
