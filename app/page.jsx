@@ -634,6 +634,7 @@ export default async function Home() {
               Some offerings are infused with microgreens to add natural probiotics and prebiotics, with seasonal rotating batches released throughout the year.
               For optimal health benefits, enjoy them raw and refrain from cooking.
             </p>
+            <AdvertisingMeasurement />
           </RevealOnScroll>
 
           <div className="collection__bar" aria-label="Default dietary profile">
@@ -657,7 +658,6 @@ export default async function Home() {
             </ul>
           </div>
 
-          <AdvertisingMeasurement />
           <Storefront
             products={products}
             inventory={inventory}
