@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { trackAnalyticsEvent } from "@/lib/analytics";
+import { trackMetaPurchase } from "@/lib/metaPurchaseTracking";
 import {
   CHECKOUT_DRAFT_STORAGE_KEY,
   getStoredShippingPreviewExpiration,
@@ -610,6 +611,7 @@ export default function Storefront({ products, inventory = null, pickupDetails =
         }
 
         if (response?.ok && payload?.recorded) {
+          void trackMetaPurchase(payload.metaPurchase);
           const automationWarnings = Array.isArray(payload?.automationWarnings)
             ? payload.automationWarnings
             : [];

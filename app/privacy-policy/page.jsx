@@ -7,7 +7,7 @@ import {
   createPageMetadata
 } from "@/lib/siteMetadata";
 
-const LAST_UPDATED = "April 12, 2026";
+const LAST_UPDATED = "December 15, 2026";
 const CONTACT_EMAIL = SUPPORT_EMAIL;
 const CONTACT_PHONE = SUPPORT_PHONE_DISPLAY;
 const CONTACT_TEXT_LINK = "7134781878";
@@ -69,7 +69,8 @@ const policySections = [
     title: "Cookies, Local Storage, and Analytics",
     paragraphs: [
       "This site uses limited cookies or similar browser technologies, including local storage and session storage, to support site functionality and understand how visitors use the site.",
-      "Our analytics implementation is designed to measure page views, section engagement, clicks, hover intent, scroll depth, and similar site interaction events. We do not intentionally send full payment details or sensitive customer fields through analytics events."
+      "Our analytics implementation is designed to measure page views, section engagement, clicks, hover intent, scroll depth, and similar site interaction events. We do not intentionally send full payment details or sensitive customer fields through analytics events.",
+      "If you allow optional advertising measurement, Meta receives storefront activity, advertising or browser identifiers, and the amount and currency of completed orders to help us measure sales from our ads."
     ]
   },
   {
@@ -98,7 +99,8 @@ const policySections = [
     title: "Your Choices and Rights",
     paragraphs: [
       "You may request access to, correction of, or deletion of personal information we hold about you, subject to applicable law and legitimate business recordkeeping needs.",
-      "You may opt out of marketing emails at any time by using the unsubscribe method in the message or by contacting us directly."
+      "You may opt out of marketing emails at any time by using the unsubscribe method in the message or by contacting us directly.",
+      "You can change your choice under Advertising measurement in the Shop section. A Global Privacy Control signal keeps optional Meta measurement off."
     ],
     notes: [
       "Residents of certain states or countries may have additional privacy rights under applicable law."

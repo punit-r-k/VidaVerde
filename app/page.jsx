@@ -1,4 +1,5 @@
 import Storefront from "./components/Storefront";
+import AdvertisingMeasurement from "./components/AdvertisingMeasurement";
 import EmailListPopup from "./components/EmailListPopup";
 import EmailSignupForm from "./components/EmailSignupForm";
 import HeroVideo from "./components/HeroVideo";
@@ -656,6 +657,7 @@ export default async function Home() {
             </ul>
           </div>
 
+          <AdvertisingMeasurement />
           <Storefront
             products={products}
             inventory={inventory}
