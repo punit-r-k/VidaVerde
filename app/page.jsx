@@ -1,5 +1,4 @@
 import Storefront from "./components/Storefront";
-import AdvertisingMeasurement from "./components/AdvertisingMeasurement";
 import EmailListPopup from "./components/EmailListPopup";
 import EmailSignupForm from "./components/EmailSignupForm";
 import HeroVideo from "./components/HeroVideo";
@@ -634,7 +633,6 @@ export default async function Home() {
               Some offerings are infused with microgreens to add natural probiotics and prebiotics, with seasonal rotating batches released throughout the year.
               For optimal health benefits, enjoy them raw and refrain from cooking.
             </p>
-            <AdvertisingMeasurement />
           </RevealOnScroll>
 
           <div className="collection__bar" aria-label="Default dietary profile">

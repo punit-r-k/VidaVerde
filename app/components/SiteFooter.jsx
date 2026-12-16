@@ -84,9 +84,12 @@ export default function SiteFooter({ showMarketSchedule = true }) {
           Privacy Policy
         </Link>
         {META_MEASUREMENT_ENABLED ? (
-          <Link className="footer__link" href="/#ad-measurement">
-            Privacy Choices
-          </Link>
+          <span>
+            Optional Meta ad tracking.{" "}
+            <Link className="footer__link" href="/privacy-policy#ad-measurement">
+              Privacy Choices
+            </Link>
+          </span>
         ) : null}
         <Link className="footer__link" href="/accessibility-statement">
           Accessibility Statement
