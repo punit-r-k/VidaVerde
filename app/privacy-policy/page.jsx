@@ -1,6 +1,7 @@
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import RevealOnScroll from "../components/RevealOnScroll";
+import AdvertisingMeasurement from "../components/AdvertisingMeasurement";
 import {
   SUPPORT_EMAIL,
   SUPPORT_PHONE_DISPLAY,
@@ -97,10 +98,11 @@ const policySections = [
   },
   {
     title: "Your Choices and Rights",
+    showAdMeasurement: true,
     paragraphs: [
       "You may request access to, correction of, or deletion of personal information we hold about you, subject to applicable law and legitimate business recordkeeping needs.",
       "You may opt out of marketing emails at any time by using the unsubscribe method in the message or by contacting us directly.",
-      "Use the Privacy Choices link in the footer to allow or decline ad tracking at any time. Tracking stays off until you allow it, and a Global Privacy Control signal keeps it off. Your choice does not affect checkout."
+      "Use the controls below or at checkout to allow or decline ad tracking at any time. Tracking stays off until you allow it, and a Global Privacy Control signal keeps it off. Your choice does not affect checkout or email signup."
     ],
     notes: [
       "Residents of certain states or countries may have additional privacy rights under applicable law."
@@ -218,6 +220,7 @@ export default function PrivacyPolicyPage() {
                 {section.paragraphs?.map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}
+                {section.showAdMeasurement ? <AdvertisingMeasurement /> : null}
                 {section.bullets?.length ? (
                   <ul>
                     {section.bullets.map((item) => (

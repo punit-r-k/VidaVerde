@@ -14,28 +14,37 @@ const subscribe = META_MEASUREMENT_ENABLED
   ? subscribeToAdMeasurementPreference
   : () => () => {};
 
-export default function AdvertisingMeasurement() {
+export default function AdvertisingMeasurement({ onStorefront = false }) {
   const choice = useSyncExternalStore(subscribe, getAdMeasurementPreference, () => "unset");
   const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
-    if (META_MEASUREMENT_ENABLED) void applyAdMeasurementPreference();
-  }, [choice]);
+    if (META_MEASUREMENT_ENABLED && (onStorefront || getAdMeasurementPreference() !== "allow")) {
+      void applyAdMeasurementPreference();
+    }
+  }, [choice, onStorefront]);
 
   if (!META_MEASUREMENT_ENABLED) return null;
 
   const chooseMeasurement = (value) => setSaveError(!setAdMeasurementPreference(value));
 
   return (
-    <div className="shop__privacy" id="ad-measurement" tabIndex={-1}>
+    <div className="ad-privacy" id="ad-measurement" tabIndex={-1}>
       <p id="ad-measurement-notice">
-        Optional ad tracking shares page activity and order totals with Meta to measure ads.{" "}
-        <Link href="/privacy-policy">Privacy Policy</Link>
+        Optional ad tracking shares page activity and order totals with Meta to measure ads.
+        {onStorefront ? (
+          <>{" "}<Link href="/privacy-policy">Privacy Policy</Link></>
+        ) : null}
       </p>
       {choice === "blocked" ? (
         <p role="status">Ad tracking is off under your browser settings.</p>
       ) : (
-        <div className="shop__privacy-actions" role="group" aria-label="Optional ad tracking" aria-describedby="ad-measurement-notice">
+        <div
+          className="ad-privacy__actions"
+          role="group"
+          aria-label="Optional ad tracking"
+          aria-describedby="ad-measurement-notice"
+        >
           <button
             type="button"
             aria-pressed={choice === "allow"}

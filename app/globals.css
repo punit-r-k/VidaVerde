@@ -675,26 +675,28 @@ img {
   content: none;
 }
 
-.shop__privacy {
-  margin-top: 1rem;
+.ad-privacy {
   color: var(--brand-dark);
   font-size: 0.875rem;
   scroll-margin-top: var(--section-nav-offset);
 }
 
-.shop__privacy a {
+.ad-privacy p {
+  margin: 0;
+}
+
+.ad-privacy a {
   text-decoration: underline;
 }
 
-.shop__privacy-actions {
+.ad-privacy__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.5rem;
   margin-top: 0.4rem;
 }
 
-.shop__privacy-actions button {
+.ad-privacy__actions button {
   min-height: 36px;
   padding: 0.25rem 0.7rem;
   border: 1px solid currentColor;
@@ -705,7 +707,7 @@ img {
   cursor: pointer;
 }
 
-.shop__privacy-actions button[aria-pressed="true"] {
+.ad-privacy__actions button[aria-pressed="true"] {
   background: var(--brand-dark);
   color: var(--white);
 }

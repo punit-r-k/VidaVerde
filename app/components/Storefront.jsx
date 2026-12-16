@@ -7,6 +7,7 @@ import Image from "next/image";
 import { createPortal } from "react-dom";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import { trackMetaPurchase } from "@/lib/metaPurchaseTracking";
+import AdvertisingMeasurement from "./AdvertisingMeasurement";
 import {
   CHECKOUT_DRAFT_STORAGE_KEY,
   getStoredShippingPreviewExpiration,
@@ -4044,6 +4045,8 @@ export default function Storefront({ products, inventory = null, pickupDetails =
                     limited-time deals, and announcements.
                   </span>
                 </label>
+
+                <AdvertisingMeasurement onStorefront />
 
                 <button
                   className="button button--dark"
