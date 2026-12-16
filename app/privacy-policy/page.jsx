@@ -102,7 +102,7 @@ const policySections = [
     paragraphs: [
       "You may request access to, correction of, or deletion of personal information we hold about you, subject to applicable law and legitimate business recordkeeping needs.",
       "You may opt out of marketing emails at any time by using the unsubscribe method in the message or by contacting us directly.",
-      "Use the controls below or at checkout to allow or decline ad tracking at any time. Tracking stays off until you allow it, and a Global Privacy Control signal keeps it off. Your choice does not affect checkout or email signup."
+      "Check or uncheck the ad tracking box below or at checkout to change your choice at any time. Tracking stays off until you allow it, and a Global Privacy Control signal keeps it off. Your choice does not affect checkout or email signup."
     ],
     notes: [
       "Residents of certain states or countries may have additional privacy rights under applicable law."

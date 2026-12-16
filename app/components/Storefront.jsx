@@ -4033,7 +4033,7 @@ export default function Storefront({ products, inventory = null, pickupDetails =
 
                 {renderCheckoutAcknowledgements()}
 
-                <label className="checkout-email-opt-in">
+                <label className="checkout-opt-in">
                   <input
                     type="checkbox"
                     checked={emailOptIn}

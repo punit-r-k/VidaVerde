@@ -26,39 +26,31 @@ export default function AdvertisingMeasurement({ onStorefront = false }) {
 
   if (!META_MEASUREMENT_ENABLED) return null;
 
-  const chooseMeasurement = (value) => setSaveError(!setAdMeasurementPreference(value));
+  const handleChange = (event) => {
+    const nextChoice = event.currentTarget.checked ? "allow" : "decline";
+    setSaveError(!setAdMeasurementPreference(nextChoice));
+  };
 
   return (
     <div className="ad-privacy" id="ad-measurement" tabIndex={-1}>
-      <p id="ad-measurement-notice">
-        Optional ad tracking shares page activity and order totals with Meta to measure ads.
-        {onStorefront ? (
-          <>{" "}<Link href="/privacy-policy">Privacy Policy</Link></>
-        ) : null}
-      </p>
       {choice === "blocked" ? (
         <p role="status">Ad tracking is off under your browser settings.</p>
       ) : (
-        <div
-          className="ad-privacy__actions"
-          role="group"
-          aria-label="Optional ad tracking"
-          aria-describedby="ad-measurement-notice"
-        >
-          <button
-            type="button"
-            aria-pressed={choice === "allow"}
-            onClick={() => chooseMeasurement("allow")}
-          >
-            Allow ad tracking
-          </button>
-          <button
-            type="button"
-            aria-pressed={choice === "decline"}
-            onClick={() => chooseMeasurement("decline")}
-          >
-            Decline ad tracking
-          </button>
+        <div className="checkout-opt-in">
+          <input
+            id="allow-ad-tracking"
+            type="checkbox"
+            checked={choice === "allow"}
+            onChange={handleChange}
+          />
+          <span>
+            <label htmlFor="allow-ad-tracking">
+              Allow Meta ad tracking to measure sales using page activity and order totals.
+            </label>
+            {onStorefront ? (
+              <>{" "}<Link href="/privacy-policy">Privacy Policy</Link></>
+            ) : null}
+          </span>
         </div>
       )}
       {saveError ? <p role="status">Your browser could not save your choice.</p> : null}
