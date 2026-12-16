@@ -689,29 +689,6 @@ img {
   text-decoration: underline;
 }
 
-.ad-privacy__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-}
-
-.ad-privacy__actions button {
-  min-height: 36px;
-  padding: 0.25rem 0.7rem;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--brand-dark);
-  font: inherit;
-  cursor: pointer;
-}
-
-.ad-privacy__actions button[aria-pressed="true"] {
-  background: var(--brand-dark);
-  color: var(--white);
-}
-
 .shop-market-divider {
   position: relative;
   display: flex;
@@ -1961,7 +1938,7 @@ img {
   box-shadow: 0 0 0 3px rgba(21, 89, 63, 0.22);
 }
 
-.checkout-email-opt-in {
+.checkout-opt-in {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: start;
@@ -1976,14 +1953,14 @@ img {
   line-height: 1.38;
 }
 
-.checkout-email-opt-in input[type="checkbox"] {
+.checkout-opt-in input[type="checkbox"] {
   width: 18px;
   height: 18px;
   margin: 1px 0 0;
   accent-color: var(--green-900);
 }
 
-.checkout-email-opt-in input[type="checkbox"]:focus-visible {
+.checkout-opt-in input[type="checkbox"]:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(21, 89, 63, 0.22);
 }
