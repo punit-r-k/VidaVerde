@@ -610,7 +610,7 @@ export async function POST(request) {
     sauerkraut_count: asMetadataValue(shipping.sauerkrautCount, 32),
     hot_sauce_count: asMetadataValue(shipping.hotSauceCount, 32),
     amount_subtotal: asMetadataValue(subtotal, 32),
-    amount_shipping: asMetadataValue(defaultShippingAmount, 32),
+    amount_shipping: String(defaultShippingAmount),
     amount_tax: "0",
     amount_total: asMetadataValue(estimatedTotal, 32),
     customer_name: asMetadataValue(name, 120),

@@ -95,6 +95,27 @@ test("rejects non-USD and cross-object currency mismatches", () => {
   );
 });
 
+test("accepts zero shipping for pick-up orders with legacy blank or missing metadata", () => {
+  const charge = buildCharge({ amount: subtotal, amount_captured: subtotal });
+  const pickupMetadata = { ...buildIntent().metadata, fulfillment: "market", amount_total: String(subtotal) };
+
+  for (const amountShipping of ["0", "", undefined]) {
+    const intent = buildIntent({
+      amount: subtotal,
+      amount_received: subtotal,
+      metadata: { ...pickupMetadata, amount_shipping: amountShipping }
+    });
+    const result = validatePaymentIntentOrderIntegrity({ intent, charge, items });
+    assert.equal(result.ok, true);
+    assert.equal(result.shipping, 0);
+
+    if (amountShipping !== "0") {
+      intent.metadata.fulfillment = "ship";
+      assert.equal(validatePaymentIntentOrderIntegrity({ intent, charge, items }).code, "invalid_amount");
+    }
+  }
+});
+
 test("rejects item, component, and Stripe total mismatches", () => {
   assert.equal(
     validatePaymentIntentOrderIntegrity({
