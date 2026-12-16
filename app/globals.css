@@ -675,6 +675,32 @@ img {
   content: none;
 }
 
+.shop__ad-measurement {
+  width: min(100%, 43rem);
+  margin: 0 auto 1.5rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  scroll-margin-top: var(--section-nav-offset);
+}
+
+.shop__ad-measurement summary {
+  color: var(--brand-dark);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.shop__ad-measurement p {
+  margin: 0.65rem 0;
+}
+
+.shop__ad-measurement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .shop-market-divider {
   position: relative;
   display: flex;

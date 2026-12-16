@@ -561,6 +561,8 @@ test("security regression suite", { timeout: 300_000 }, async (t) => {
     });
 
     assert.equal(legacySessionAttempt.response.status, 400);
+    assert.equal(json.metaPurchase, undefined);
+    assert.equal(legacySessionAttempt.json.metaPurchase, undefined);
     assert.match(
       JSON.stringify(legacySessionAttempt.json),
       /payment|checkout|confirmation|unrecognized/i

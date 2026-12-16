@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { securePublicRoute } from "@/lib/apiSecurity";
 import { getConsumerShippingDetails } from "@/lib/consumerShipping";
+import { createMetaPurchaseReceipt } from "@/lib/metaPurchaseReceipt";
 import { maybeSendCustomerConfirmationEmail } from "@/lib/orderConfirmationDispatch";
 import { getAssignedPickupDateKey } from "@/lib/pickupDetails";
 import { getRouteRateLimitConfig } from "@/lib/rateLimit";
@@ -571,6 +572,7 @@ const finalizePaymentIntent = async (intent) => {
     shippingRateMetadata: {}
   });
 
+  const isTestOrder = isFinancialTestOrder({ charge: latestCharge, source: intent });
   const recordResult = await recordPaidOrder({
     paymentSessionId,
     paymentReference,
@@ -584,7 +586,7 @@ const finalizePaymentIntent = async (intent) => {
     customer,
     items,
     placedAt,
-    isTestOrder: isFinancialTestOrder({ charge: latestCharge, source: intent }),
+    isTestOrder,
     stripeState
   });
 
@@ -647,12 +649,21 @@ const finalizePaymentIntent = async (intent) => {
   }
 
   const consumerShipping = getConsumerShippingDetails(shippingRecordDetails);
+  const metaPurchase = process.env.NEXT_PUBLIC_META_PIXEL_ID
+    ? createMetaPurchaseReceipt({
+        orderId: recordResult.orderId,
+        amountCents: total,
+        currency,
+        live: intent.livemode === true && !isTestOrder
+      })
+    : null;
 
   return {
     ok: true,
     recorded: true,
     paymentStatus,
     orderId: recordResult.orderId,
+    metaPurchase,
     fulfillment: toFulfillment(metadata.fulfillment),
     shippingOptionLabel:
       toFulfillment(metadata.fulfillment) === "ship" ? consumerShipping.label : "",
@@ -771,6 +782,7 @@ export async function POST(request) {
     ok: true,
     recorded: true,
     orderId: result.orderId || "",
+    ...(result.metaPurchase ? { metaPurchase: result.metaPurchase } : {}),
     fulfillment: result.fulfillment || "",
     shippingOptionLabel: result.shippingOptionLabel || "",
     shippingEstimate: result.shippingEstimate || "",
