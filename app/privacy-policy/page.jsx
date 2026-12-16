@@ -70,7 +70,7 @@ const policySections = [
     paragraphs: [
       "This site uses limited cookies or similar browser technologies, including local storage and session storage, to support site functionality and understand how visitors use the site.",
       "Our analytics implementation is designed to measure page views, section engagement, clicks, hover intent, scroll depth, and similar site interaction events. We do not intentionally send full payment details or sensitive customer fields through analytics events.",
-      "If you allow optional advertising measurement, Meta receives storefront activity, advertising or browser identifiers, and the amount and currency of completed orders to help us measure sales from our ads."
+      "If you allow optional ad tracking, the Meta Pixel and related cookies or browser storage share storefront activity, advertising or browser identifiers, and completed order totals and currency with Meta for ad measurement. Meta may use the information it receives to help personalize ads under its own privacy policy."
     ]
   },
   {
@@ -100,7 +100,7 @@ const policySections = [
     paragraphs: [
       "You may request access to, correction of, or deletion of personal information we hold about you, subject to applicable law and legitimate business recordkeeping needs.",
       "You may opt out of marketing emails at any time by using the unsubscribe method in the message or by contacting us directly.",
-      "You can change your choice under Advertising measurement in the Shop section. A Global Privacy Control signal keeps optional Meta measurement off."
+      "Use the Privacy Choices link in the footer to allow or decline ad tracking at any time. Tracking stays off until you allow it, and a Global Privacy Control signal keeps it off. Your choice does not affect checkout."
     ],
     notes: [
       "Residents of certain states or countries may have additional privacy rights under applicable law."

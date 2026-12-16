@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   applyAdMeasurementPreference,
@@ -23,42 +24,35 @@ export default function AdvertisingMeasurement() {
 
   if (!META_MEASUREMENT_ENABLED) return null;
 
-  const chooseMeasurement = (event, value) => {
-    const saved = setAdMeasurementPreference(value);
-    setSaveError(!saved);
-    if (saved) event.currentTarget.closest("details")?.querySelector("summary")?.focus();
-  };
+  const chooseMeasurement = (value) => setSaveError(!setAdMeasurementPreference(value));
 
   return (
-    <details className="shop__ad-measurement" id="ad-measurement" open={choice === "unset"}>
-      <summary>Advertising measurement</summary>
-      <p>
-        We use optional Meta measurement to see which ads lead to paid orders. Allowing it
-        shares page activity and order totals with Meta.
+    <div className="shop__privacy" id="ad-measurement" tabIndex={-1}>
+      <p id="ad-measurement-notice">
+        Optional ad tracking shares page activity and order totals with Meta to measure ads.{" "}
+        <Link href="/privacy-policy">Privacy Policy</Link>
       </p>
       {choice === "blocked" ? (
-        <p role="status">Advertising measurement is off under your browser privacy or storage settings.</p>
+        <p role="status">Ad tracking is off under your browser settings.</p>
       ) : (
-        <div className="shop__ad-measurement-actions">
+        <div className="shop__privacy-actions" role="group" aria-label="Optional ad tracking" aria-describedby="ad-measurement-notice">
           <button
             type="button"
-            className="button button--ghost"
             aria-pressed={choice === "allow"}
-            onClick={(event) => chooseMeasurement(event, "allow")}
+            onClick={() => chooseMeasurement("allow")}
           >
-            Allow measurement
+            Allow ad tracking
           </button>
           <button
             type="button"
-            className="button button--ghost"
             aria-pressed={choice === "decline"}
-            onClick={(event) => chooseMeasurement(event, "decline")}
+            onClick={() => chooseMeasurement("decline")}
           >
-            Decline measurement
+            Decline ad tracking
           </button>
         </div>
       )}
       {saveError ? <p role="status">Your browser could not save your choice.</p> : null}
-    </details>
+    </div>
   );
 }

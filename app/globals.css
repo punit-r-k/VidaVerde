@@ -675,30 +675,39 @@ img {
   content: none;
 }
 
-.shop__ad-measurement {
-  width: min(100%, 43rem);
-  margin: 0 auto 1.5rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-elevated);
+.shop__privacy {
+  margin-top: 1rem;
+  color: var(--brand-dark);
+  font-size: 0.875rem;
   scroll-margin-top: var(--section-nav-offset);
 }
 
-.shop__ad-measurement summary {
-  color: var(--brand-dark);
-  cursor: pointer;
-  font-weight: 600;
+.shop__privacy a {
+  text-decoration: underline;
 }
 
-.shop__ad-measurement p {
-  margin: 0.65rem 0;
-}
-
-.shop__ad-measurement-actions {
+.shop__privacy-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.shop__privacy-actions button {
+  min-height: 36px;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--brand-dark);
+  font: inherit;
+  cursor: pointer;
+}
+
+.shop__privacy-actions button[aria-pressed="true"] {
+  background: var(--brand-dark);
+  color: var(--white);
 }
 
 .shop-market-divider {

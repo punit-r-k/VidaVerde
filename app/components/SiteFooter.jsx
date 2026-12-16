@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { META_MEASUREMENT_ENABLED } from "@/lib/metaPurchaseTracking";
 import {
   MARKET_ADDRESS,
   MARKET_DAY_LABEL,
@@ -82,6 +83,11 @@ export default function SiteFooter({ showMarketSchedule = true }) {
         <Link className="footer__link" href="/privacy-policy">
           Privacy Policy
         </Link>
+        {META_MEASUREMENT_ENABLED ? (
+          <Link className="footer__link" href="/#ad-measurement">
+            Privacy Choices
+          </Link>
+        ) : null}
         <Link className="footer__link" href="/accessibility-statement">
           Accessibility Statement
         </Link>
